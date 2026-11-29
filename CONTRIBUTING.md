@@ -26,7 +26,8 @@ npm run build    # production build of the web client
 
 `npm run format` fixes formatting. Tests must not need the network or API keys: use the fakes
 in `server/test/helpers.ts` or the mock providers. The end-to-end test is skipped when ffmpeg
-is missing locally, but it always runs in CI.
+is missing locally, and the MongoDB repository tests are skipped unless `MONGO_TEST_URI` points
+at a server; both always run in CI.
 
 ## Commit messages
 

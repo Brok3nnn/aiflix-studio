@@ -208,7 +208,7 @@ placeholder poster. It runs the same pipeline, edit and end card included.
   can run everything without keys.
 - **In-memory store for the demo, MongoDB for real runs.** With no `MONGO_URI` the studio needs
   no database; films then disappear on restart (their media stays on disk). Both stores implement
-  the same small repository interface; the tests use the in-memory one.
+  the same small repository interface and pass the same contract tests.
 - **Jobs run in the API process.** Simple and enough for one user, but a restart stops a job.
   Snapshots, atomic clip files and start-up recovery make that a resumable failure rather than
   a lost one. A queue would be the next step for more users.
@@ -303,8 +303,8 @@ All variables are optional; see [`.env.example`](.env.example). Empty values use
 ## Testing and quality checks
 
 ```bash
-npm test               # Vitest: 105 tests, no network, no API keys
-npm run test:coverage  # with coverage (about 82% of statements)
+npm test               # Vitest: 113 tests, no network, no API keys
+npm run test:coverage  # with coverage (about 84% of statements, 86% with MongoDB)
 npm run check          # lint, format check, type check (server and client) and tests
 ```
 
@@ -312,14 +312,21 @@ The tests cover the runtime planner (every valid runtime, the 6-20 s bounds, wei
 cases), director JSON validation and defaults, prompt budgeting, request validation, the ffmpeg
 command builders (including escaping, checked against ffmpeg's own parser), retries and
 `Retry-After` (and which paid requests are never sent twice), the render timeout, provider error
-handling, configuration defaults, the duration-overwrite regression, start-up recovery, the content-policy path, the HTTP API, and one
-end-to-end run, checked to the frame, with the mock providers, the in-memory store and the real
-ffmpeg. The end-to-end test is skipped, with a message, when ffmpeg is not installed; CI installs
-ffmpeg and always runs it. The MongoDB repository is type-checked but has no automated test,
-because the tests must not need a database or the network.
+handling, configuration defaults, the duration-overwrite regression, start-up recovery, the
+content-policy path, the HTTP API, the repository contract, and one end-to-end run, checked to the
+frame, with the mock providers, the in-memory store and the real ffmpeg. The end-to-end test is
+skipped, with a message, when ffmpeg is not installed; CI installs ffmpeg and always runs it.
+
+Both stores run the same repository contract tests. The in-memory half always runs. The MongoDB
+half needs a real server: it runs when `MONGO_TEST_URI` points at one, and is skipped otherwise,
+so `npm test` still needs no database. Each of those tests creates its own database and drops it.
+
+```bash
+MONGO_TEST_URI=mongodb://127.0.0.1:27017 npm test   # 8 more tests, against MongoDB
+```
 
 CI ([`ci.yml`](.github/workflows/ci.yml)) runs `npm run check` and `npm run build` on Node 24 with
-ffmpeg installed.
+ffmpeg installed and MongoDB 8 as a service container, so it runs every test.
 
 ## Project structure
 
