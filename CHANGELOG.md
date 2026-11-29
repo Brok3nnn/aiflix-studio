@@ -13,6 +13,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   time fails its scene with a message that names the setting, and is not sent again. Before, the
   only limit was the 300 seconds that Node's `fetch` waits for response headers, reported as
   "fetch failed"; the render request now uses an `undici` agent without that limit.
+- Repository contract tests that run against both stores. The MongoDB half needs a server
+  (`MONGO_TEST_URI`) and runs in CI against a MongoDB 8 service container.
 - The README shows a poster and stills from two films generated in April 2026 with an earlier
   version of the pipeline; the mock-mode screenshot moved to the quick start.
 
