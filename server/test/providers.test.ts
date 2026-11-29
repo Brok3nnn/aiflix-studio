@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { ApiError, type GenerateContentResponse } from '@google/genai';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ContentPolicyError, ProviderError } from '../src/studio/providers/errors.ts';
 import { FAL_LTX_FAST_ENDPOINT, falError, FalVideoModel } from '../src/studio/providers/fal.ts';
 import {
@@ -35,6 +37,24 @@ function scriptedFetch(responses: (Response | Error)[]): {
     const response = responses.shift();
     if (response instanceof Error) return Promise.reject(response);
     return response ? Promise.resolve(response) : Promise.reject(new Error('unexpected request'));
+  };
+  return { fetch: fetchStub, requests };
+}
+
+/** A fetch stand-in that never answers and, like fetch, rejects with the signal's reason on abort. */
+function hangingFetch(): { fetch: typeof fetch; requests: string[] } {
+  const requests: string[] = [];
+  const fetchStub = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    requests.push(input instanceof Request ? input.url : input.toString());
+    return new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal;
+      if (!signal) return;
+      const fail = (): void => {
+        reject(signal.reason as Error);
+      };
+      if (signal.aborted) fail();
+      else signal.addEventListener('abort', fail, { once: true });
+    });
   };
   return { fetch: fetchStub, requests };
 }
@@ -153,6 +173,37 @@ describe('FalVideoModel', () => {
     ]);
   });
 
+  it('fails a render that gets no answer within the timeout, without sending it again', async () => {
+    const { fetch, requests } = hangingFetch();
+    const model = new FalVideoModel({ apiKey: 'test-key', fetch, sleep: noWait, renderTimeoutMs: 20 });
+    const error: unknown = await model
+      .renderClip(clipRequest(path.join(await tempDir(), 'c.mp4')))
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).toMatchObject({
+      retryable: false,
+      message:
+        'fal.ai did not answer the render request within 0.02 s (STUDIO_RENDER_TIMEOUT_SECONDS). The clip may still have been rendered and billed, so the request was not sent again.',
+    });
+    expect(requests).toEqual([FAL_LTX_FAST_ENDPOINT]);
+  });
+
+  it('reports a cancelled render as an abort, not as a timeout', async () => {
+    const { fetch, requests } = hangingFetch();
+    const job = new AbortController();
+    const model = new FalVideoModel({ apiKey: 'test-key', fetch, sleep: noWait });
+    const outcome = model
+      .renderClip(clipRequest(path.join(await tempDir(), 'c.mp4')), { signal: job.signal })
+      .catch((e: unknown) => e);
+    job.abort();
+
+    const error: unknown = await outcome;
+    expect(error).not.toBeInstanceOf(ProviderError);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(requests).toHaveLength(1);
+  });
+
   it('retries the free download after a server error', async () => {
     const { fetch, requests } = scriptedFetch([
       json(200, { video: { url: 'https://files.example.test/clip.mp4' } }),
@@ -177,6 +228,86 @@ describe('FalVideoModel', () => {
     expect(error.retryable).toBe(false);
     expect(error.message).toContain('duration too long');
     expect(falError(503, new Headers(), {}).retryable).toBe(true);
+  });
+});
+
+describe('FalVideoModel with Node fetch', () => {
+  // No injected fetch here: Node's fetch and the provider's own agent talk to a server on
+  // loopback, so a Node release that stops accepting the agent fails these tests.
+  let server: Server | undefined;
+  const renders: { method: string | undefined; headers: Record<string, unknown>; body: unknown }[] = [];
+
+  /** Stands in for fal.ai: /render answers with a clip URL, /clip.mp4 serves it, /stuck never answers. */
+  async function start(): Promise<string> {
+    renders.length = 0;
+    const listening = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        if (req.url === '/render') {
+          const { authorization, 'content-type': contentType, 'user-agent': userAgent } = req.headers;
+          renders.push({
+            method: req.method,
+            headers: { authorization, contentType, userAgent },
+            body: JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown,
+          });
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ video: { url: `http://${String(req.headers.host)}/clip.mp4` } }));
+        } else if (req.url === '/clip.mp4') {
+          res.writeHead(200, { 'content-type': 'video/mp4' });
+          res.end('mp4-bytes');
+        }
+      });
+    });
+    server = listening;
+    listening.listen(0, '127.0.0.1');
+    await new Promise((resolve) => listening.once('listening', resolve));
+    return `http://127.0.0.1:${String((listening.address() as AddressInfo).port)}`;
+  }
+
+  afterEach(async () => {
+    const running = server;
+    server = undefined;
+    if (!running) return;
+    running.closeAllConnections();
+    await new Promise((resolve) => running.close(resolve));
+  });
+
+  it('sends the same render request through its own agent and downloads the clip', async () => {
+    const base = await start();
+    const output = path.join(await tempDir(), 'clip.mp4');
+    await new FalVideoModel({ apiKey: 'test-key', endpoint: `${base}/render` }).renderClip(
+      clipRequest(output),
+    );
+
+    expect(renders).toEqual([
+      {
+        method: 'POST',
+        headers: { authorization: 'Key test-key', contentType: 'application/json', userAgent: 'node' },
+        body: {
+          prompt: clipRequest(output).prompt,
+          duration: 8,
+          resolution: '1080p',
+          aspect_ratio: '16:9',
+          fps: 25,
+          generate_audio: true,
+          enable_safety_checker: true,
+        },
+      },
+    ]);
+    expect(await readFile(output, 'utf8')).toBe('mp4-bytes');
+  });
+
+  it('times out a render request that the server never answers', async () => {
+    const base = await start();
+    const model = new FalVideoModel({ apiKey: 'test-key', endpoint: `${base}/stuck`, renderTimeoutMs: 50 });
+    const error: unknown = await model
+      .renderClip(clipRequest(path.join(await tempDir(), 'c.mp4')))
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ProviderError);
+    expect((error as ProviderError).message).toContain('did not answer the render request within 0.05 s');
+    expect((error as ProviderError).retryable).toBe(false);
   });
 });
 

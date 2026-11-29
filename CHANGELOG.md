@@ -9,6 +9,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `STUDIO_RENDER_TIMEOUT_SECONDS` (default 900): a paid render request that gets no answer in
+  time fails its scene with a message that names the setting, and is not sent again. Before, the
+  only limit was the 300 seconds that Node's `fetch` waits for response headers, reported as
+  "fetch failed"; the render request now uses an `undici` agent without that limit.
 - The README shows a poster and stills from two films generated in April 2026 with an earlier
   version of the pipeline; the mock-mode screenshot moved to the quick start.
 

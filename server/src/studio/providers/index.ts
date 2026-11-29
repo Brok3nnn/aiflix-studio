@@ -31,7 +31,10 @@ export function createProviders(config: AppConfig, renderer: PlaceholderRenderer
       client,
       models: modelChain(config.scriptModel, [DEFAULT_SCRIPT_MODEL, ...SCRIPT_MODEL_FALLBACKS]),
     }),
-    video: new FalVideoModel({ apiKey: config.falKey }),
+    video: new FalVideoModel({
+      apiKey: config.falKey,
+      renderTimeoutMs: config.renderTimeoutSeconds * 1_000,
+    }),
     poster: new GeminiPoster({
       client,
       models: modelChain(config.posterModel, [DEFAULT_POSTER_MODEL, ...POSTER_MODEL_FALLBACKS]),

@@ -154,6 +154,11 @@ remove it.
   8 s). The paid fal.ai render request is the exception: after a timeout or a 5xx the clip may
   already be rendering, and billed, so it is sent again only when the connection could not be
   opened. Otherwise that scene fails and the film can be resumed.
+- **Render timeout**: one render request may take up to `STUDIO_RENDER_TIMEOUT_SECONDS` (default
+  900, which is 15 minutes). After that the scene fails with a message that names the setting, and
+  the request is not sent again, for the same reason. Node's `fetch` on its own gives up 300
+  seconds after a request when no response headers have arrived, so the render request uses an
+  `undici` agent without that limit; the request itself is unchanged.
 - **Rate limits**: a 429 is retried up to 8 times. The wait is the `Retry-After` header (fal.ai)
   or Gemini's `RetryInfo` delay, else 30 s; no single wait is longer than 2 minutes. Each retry is
   written to the job log before the wait, so the UI shows it.
@@ -222,7 +227,8 @@ placeholder poster. It runs the same pipeline, edit and end card included.
 ## Tech stack
 
 - **Server:** Node.js 24 (runs the TypeScript directly), Express 5, zod, Mongoose, the
-  `@google/genai` SDK and fal.ai's HTTP API.
+  `@google/genai` SDK and fal.ai's HTTP API (Node's `fetch`, with an `undici` agent for the long
+  render request).
 - **Media:** ffmpeg and ffprobe; DM Serif Display (SIL Open Font License) for the end card.
 - **Client:** TypeScript and Vite, no framework.
 - **Quality:** strict TypeScript (no `any`), ESLint with typescript-eslint, Prettier, Vitest,
@@ -276,27 +282,28 @@ npm start       # serves the API and the client on http://127.0.0.1:3001
 
 All variables are optional; see [`.env.example`](.env.example). Empty values use the default.
 
-| Variable                     | Default                  | Purpose                                                                         |
-| ---------------------------- | ------------------------ | ------------------------------------------------------------------------------- |
-| `GOOGLE_API_KEY`             | (empty)                  | Gemini key for the director, the locked pass and the poster. Live mode only.    |
-| `FAL_KEY`                    | (empty)                  | fal.ai key for the video clips. Live mode only.                                 |
-| `MONGO_URI`                  | (empty: in-memory store) | MongoDB connection string; the docker compose service is shown under live mode. |
-| `HOST`                       | `127.0.0.1`              | API address. Keep it on loopback: there is no authentication.                   |
-| `PORT`                       | `3001`                   | API port. The Vite dev server proxies `/api` and `/media` to it.                |
-| `GENERATED_DIR`              | `generated`              | Folder for clips, films, posters and plan snapshots.                            |
-| `STUDIO_SCRIPT_MODEL`        | `gemini-3.8-flash`       | First model of the director's fallback chain.                                   |
-| `STUDIO_POSTER_MODEL`        | `gemini-3.1-flash-image` | First model of the poster's fallback chain.                                     |
-| `STUDIO_PROVIDERS`           | `mock`                   | `mock` (offline, free) or `live` (Gemini and fal.ai, paid; needs both keys).    |
-| `STUDIO_MAX_CONCURRENT_JOBS` | `1`                      | Films that may render at the same time.                                         |
-| `STUDIO_MAX_CLIPS_PER_JOB`   | `12`                     | Most clips (paid video calls) per film. 12 allows up to 174 s; 480 s needs 34.  |
-| `STUDIO_END_CARD_TEXT`       | `AIFLIX Studio`          | Text on the end card.                                                           |
-| `FFMPEG_PATH`                | `ffmpeg`                 | ffmpeg executable.                                                              |
-| `FFPROBE_PATH`               | `ffprobe`                | ffprobe executable.                                                             |
+| Variable                        | Default                  | Purpose                                                                         |
+| ------------------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `GOOGLE_API_KEY`                | (empty)                  | Gemini key for the director, the locked pass and the poster. Live mode only.    |
+| `FAL_KEY`                       | (empty)                  | fal.ai key for the video clips. Live mode only.                                 |
+| `MONGO_URI`                     | (empty: in-memory store) | MongoDB connection string; the docker compose service is shown under live mode. |
+| `HOST`                          | `127.0.0.1`              | API address. Keep it on loopback: there is no authentication.                   |
+| `PORT`                          | `3001`                   | API port. The Vite dev server proxies `/api` and `/media` to it.                |
+| `GENERATED_DIR`                 | `generated`              | Folder for clips, films, posters and plan snapshots.                            |
+| `STUDIO_SCRIPT_MODEL`           | `gemini-3.8-flash`       | First model of the director's fallback chain.                                   |
+| `STUDIO_POSTER_MODEL`           | `gemini-3.1-flash-image` | First model of the poster's fallback chain.                                     |
+| `STUDIO_PROVIDERS`              | `mock`                   | `mock` (offline, free) or `live` (Gemini and fal.ai, paid; needs both keys).    |
+| `STUDIO_MAX_CONCURRENT_JOBS`    | `1`                      | Films that may render at the same time.                                         |
+| `STUDIO_MAX_CLIPS_PER_JOB`      | `12`                     | Most clips (paid video calls) per film. 12 allows up to 174 s; 480 s needs 34.  |
+| `STUDIO_RENDER_TIMEOUT_SECONDS` | `900`                    | Longest wait for fal.ai to answer one render request, 1 to 3600 seconds.        |
+| `STUDIO_END_CARD_TEXT`          | `AIFLIX Studio`          | Text on the end card.                                                           |
+| `FFMPEG_PATH`                   | `ffmpeg`                 | ffmpeg executable.                                                              |
+| `FFPROBE_PATH`                  | `ffprobe`                | ffprobe executable.                                                             |
 
 ## Testing and quality checks
 
 ```bash
-npm test               # Vitest: 97 tests, no network, no API keys
+npm test               # Vitest: 105 tests, no network, no API keys
 npm run test:coverage  # with coverage (about 82% of statements)
 npm run check          # lint, format check, type check (server and client) and tests
 ```
@@ -304,8 +311,8 @@ npm run check          # lint, format check, type check (server and client) and 
 The tests cover the runtime planner (every valid runtime, the 6-20 s bounds, weights and edge
 cases), director JSON validation and defaults, prompt budgeting, request validation, the ffmpeg
 command builders (including escaping, checked against ffmpeg's own parser), retries and
-`Retry-After` (and which paid requests are never sent twice), provider error handling, the
-duration-overwrite regression, start-up recovery, the content-policy path, the HTTP API, and one
+`Retry-After` (and which paid requests are never sent twice), the render timeout, provider error
+handling, configuration defaults, the duration-overwrite regression, start-up recovery, the content-policy path, the HTTP API, and one
 end-to-end run, checked to the frame, with the mock providers, the in-memory store and the real
 ffmpeg. The end-to-end test is skipped, with a message, when ffmpeg is not installed; CI installs
 ffmpeg and always runs it. The MongoDB repository is type-checked but has no automated test,
