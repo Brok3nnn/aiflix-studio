@@ -356,7 +356,7 @@ runner, progress, snapshots, recovery).
 
 ## Status and limitations
 
-Version 1.0.0. It works end to end in mock mode. Live mode was last run end to end with the
+Version 1.0.1. It works end to end in mock mode. Live mode was last run end to end with the
 previous Gemini defaults (see [Failure handling](#failure-handling)).
 
 - **One job at a time** by default (configurable).

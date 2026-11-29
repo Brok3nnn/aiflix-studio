@@ -7,12 +7,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-29
+
 ### Added
 
 - `STUDIO_RENDER_TIMEOUT_SECONDS` (default 900): a paid render request that gets no answer in
   time fails its scene with a message that names the setting, and is not sent again. Before, the
   only limit was the 300 seconds that Node's `fetch` waits for response headers, reported as
-  "fetch failed"; the render request now uses an `undici` agent without that limit.
+  "fetch failed"; the render request now uses an agent from the new `undici` dependency without
+  that limit.
 - Repository contract tests that run against both stores. The MongoDB half needs a server
   (`MONGO_TEST_URI`) and runs in CI against a MongoDB 8 service container.
 - The README shows a poster and stills from two films generated in April 2026 with an earlier
@@ -40,7 +43,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Default Gemini models: `gemini-3.8-flash` (fallback `gemini-3.6-flash`) for the director and
   `gemini-3.1-flash-image` (fallback `gemini-3.1-flash-lite-image`) for the poster, replacing the
   deprecated `gemini-2.5-flash` and `gemini-2.5-flash-image` and the preview fallbacks, one of
-  which Google has shut down. The director no longer falls back to a Pro-priced model.
+  which Google has shut down. The director no longer falls back to a Pro-priced model. Live mode
+  has not been run end to end with the new IDs yet.
 - Gemini requests no longer set a temperature: Gemini 3 models use their defaults, as Google
   advises.
 - The README has a quick start, ffmpeg install commands and fewer repeats.
@@ -65,5 +69,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the demo.
 - Tests, linting, formatting, type checks and CI.
 
-[Unreleased]: https://github.com/Brok3nnn/aiflix-studio/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Brok3nnn/aiflix-studio/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Brok3nnn/aiflix-studio/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Brok3nnn/aiflix-studio/releases/tag/v1.0.0

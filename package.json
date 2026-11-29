@@ -1,6 +1,6 @@
 {
   "name": "aiflix-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Write a premise, pick a length and a look: an AI pipeline plans, shoots and edits a short film with its own cast and poster.",
   "license": "MIT",
