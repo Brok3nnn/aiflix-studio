@@ -42,10 +42,15 @@ export function parseCreateFilm(body: unknown): CreateFilmInput {
   return result.data;
 }
 
+/**
+ * One sentence per problem. Several checks on a field can share a message (a runtime of 7 is
+ * both too short and odd), so identical sentences are reported once.
+ */
 export function formatIssues(error: z.ZodError): string {
-  return error.issues
-    .map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
-    .join(' ');
+  const problems = error.issues.map((issue) =>
+    issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message,
+  );
+  return [...new Set(problems)].join(' ');
 }
 
 export function toBrief(input: CreateFilmInput): FilmBrief {

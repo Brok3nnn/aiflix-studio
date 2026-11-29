@@ -1,9 +1,10 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
+import { StudioError } from '../src/errors.ts';
 import { createApp, hostName } from '../src/http/app.ts';
 import { studioInfo } from '../src/http/info.ts';
-import { createFilmSchema, titleFromPremise, toBrief } from '../src/http/validation.ts';
+import { createFilmSchema, parseCreateFilm, titleFromPremise, toBrief } from '../src/http/validation.ts';
 import { silentLogger } from '../src/logger.ts';
 import { makeStudio, ScriptedVideo, waitFor, type TestStudio } from './helpers.ts';
 
@@ -40,6 +41,19 @@ describe('createFilmSchema', () => {
     for (const durationSeconds of [8, 64, 480]) {
       expect(issue({ ...valid, durationSeconds })).toBeUndefined();
     }
+  });
+
+  it('reports a runtime that breaks two rules once, next to the other problems', () => {
+    const runtime = 'durationSeconds: Runtime must be an even number of seconds from 8 to 480.';
+    // 7 is below the minimum and odd; 481 is above the maximum and odd.
+    for (const durationSeconds of [7, 481]) {
+      expect(() => parseCreateFilm({ ...valid, durationSeconds })).toThrow(
+        new StudioError('invalid_request', runtime),
+      );
+    }
+    expect(() => parseCreateFilm({ ...valid, look: 'noir', durationSeconds: 7 })).toThrow(
+      new StudioError('invalid_request', `look: look must be "realistic" or "animated". ${runtime}`),
+    );
   });
 
   it('checks the premise length and the look', () => {

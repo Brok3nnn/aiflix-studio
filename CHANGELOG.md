@@ -22,6 +22,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the server with a one-line hint instead of a stack trace.
 - While a film renders, the page no longer restarts a playing video, closes the story bible or
   moves the job log you are reading.
+- A runtime that breaks two rules at once (7 or 481 seconds: out of range and odd) is reported
+  once in the API's error message, not twice.
 
 ### Changed
 
