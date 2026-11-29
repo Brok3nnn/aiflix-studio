@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The README shows a poster and stills from two films generated in April 2026 with an earlier
+  version of the pipeline; the mock-mode screenshot moved to the quick start.
+
 ### Fixed
 
 - Films of three or more clips are frame-exact: a frame no longer goes missing at scene cuts, and

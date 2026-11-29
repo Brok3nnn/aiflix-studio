@@ -6,7 +6,39 @@ Write a premise, pick a length and a look: an AI pipeline plans, shoots and edit
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 24](https://img.shields.io/badge/node-24-339933.svg)](https://nodejs.org/)
 
-![The studio in mock mode: the premise form, the five-step pipeline and a finished film in the list](docs/studio.jpg)
+## What it produces
+
+<p>
+  <img src="docs/examples/last-trip-scene-1.jpg" alt="Last Trip, scene 1: a man in a grey hoodie and a woman in a denim jacket talk at a window above a city" width="196">
+  <img src="docs/examples/last-trip-scene-2.jpg" alt="Last Trip, scene 2: the two listen to an older man in a field coat at a roadside camp of tents and monitors" width="196">
+  <img src="docs/examples/last-trip-scene-3.jpg" alt="Last Trip, scene 3: the two read a notebook on a canyon rim with the sun on the horizon" width="196">
+  <img src="docs/examples/last-trip-scene-4.jpg" alt="Last Trip, scene 4: the two hold hands under a streaked sky as a meteor falls" width="196">
+</p>
+
+**Last Trip** (realistic look, 60 seconds, four clips; one still per scene): with an asteroid impact
+now unavoidable, two people set out on one last trip to finish a bucket list.
+
+<p>
+  <img src="docs/examples/pirate-bay-poster.jpg" alt="Pirate Bay poster: the captain, her quartermaster and her first mate on deck in a storm, a rival ship behind them" width="96">
+  <img src="docs/examples/pirate-bay-scene-1.jpg" alt="Pirate Bay, scene 1: the quartermaster, the red-haired captain holding a map fragment and the first mate on deck as a storm builds" width="171">
+  <img src="docs/examples/pirate-bay-scene-2.jpg" alt="Pirate Bay, scene 2: the rival captain in a black coat draws a sword in a jungle cove" width="171">
+  <img src="docs/examples/pirate-bay-scene-3.jpg" alt="Pirate Bay, scene 3: the quartermaster studies the map by lantern light while the captain and the cook look on" width="171">
+  <img src="docs/examples/pirate-bay-scene-5.jpg" alt="Pirate Bay, scene 5: on a beach, the rival captain holds an open chest of rolled charts in front of the captain and the quartermaster" width="171">
+</p>
+
+**Pirate Bay** (animated look, 64 seconds, five clips; the poster and scenes 1, 2, 3 and 5): a pirate
+captain and her crew race a rival captain to a legendary treasure.
+
+These are selected frames and a poster, scaled down but not retouched, from two films generated in
+April 2026 with an earlier version of this pipeline: the same stages, with LTX 2.3 Fast on fal.ai
+for the clips and Gemini for the plan and the poster. The default Gemini models of the current
+release have not been run live yet (see [Status and limitations](#status-and-limitations)).
+
+Hair and wardrobe mostly carry over from scene to scene. Faces do not, and the middle scenes of
+Pirate Bay slip from animation towards live action; the plan saved with that film has no
+`styleMedium` field, which the current style lock is built on.
+[Consistency, and its limits](#consistency-and-its-limits) explains what the locks can and cannot
+do.
 
 ## Overview
 
@@ -43,6 +75,12 @@ npm run dev
 Open http://127.0.0.1:5173, write a premise and press **Generate film**. No `.env` is needed: the
 studio uses the mock providers, offline and free. On macOS, see
 [Getting started](#getting-started) for text on the end card.
+
+![The studio in mock mode: the premise form, the five-step pipeline and a finished film in the list](docs/studio.jpg)
+
+Mock mode draws placeholder clips and a placeholder poster with ffmpeg, so the thumbnail in the
+film list is a dark frame, not a picture. [What it produces](#what-it-produces) shows frames from
+rendered films.
 
 ## Architecture
 
@@ -282,6 +320,7 @@ ffmpeg installed.
 aiflix-studio/
 ├── .github/            CI workflow, Dependabot, issue and pull request templates
 ├── assets/fonts/       DM Serif Display and its OFL licence (end card, headings)
+├── docs/               Studio screenshot and example stills (images only)
 ├── server/
 │   ├── src/            API, config, store and the studio pipeline (studio/)
 │   └── test/           Vitest suites and test helpers
